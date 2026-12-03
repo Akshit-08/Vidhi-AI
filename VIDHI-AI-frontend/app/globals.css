@@ -54,12 +54,6 @@ body {
   initial-value: 0deg;
 }
 
-@property --progress-dash-animation {
-  syntax: "*";
-  inherits: false;
-  initial-value: , court-progress-dash 2.6s ease-in-out infinite;
-}
-
 progress.court-spinner:indeterminate::-webkit-progress-bar,
 progress.court-spinner:indeterminate::-webkit-progress-value {
   display: none;
@@ -95,8 +89,8 @@ progress.court-spinner:indeterminate {
     var(--track-color);
 
   animation:
-    court-progress-spin var(--_used-spinner-duration) linear infinite
-    var(--progress-dash-animation, );
+    court-progress-spin var(--_used-spinner-duration) linear infinite,
+    court-progress-dash 2.6s ease-in-out infinite;
 }
 
 @supports (background-clip: border-area) {
@@ -130,8 +124,8 @@ progress.court-spinner:indeterminate {
 @media (prefers-reduced-motion: reduce) {
   progress.court-spinner:indeterminate {
     --_used-spinner-duration: 6s;
-    --progress-dash-animation: ;
     --arc-end: 158deg;
+    animation: court-progress-spin var(--_used-spinner-duration) linear infinite;
   }
 }
 
