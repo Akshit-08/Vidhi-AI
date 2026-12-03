@@ -75,6 +75,4 @@ Write the formal Prosecution Submissions now following this structure:
                 "prosecution_argument": response.content
             }
         except Exception as exc:
-            return {
-                "prosecution_argument": f"Unable to generate prosecution argument: {exc}"
-            }
+            raise RuntimeError(f"Prosecution agent failed: {exc}") from exc

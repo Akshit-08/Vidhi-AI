@@ -63,7 +63,15 @@ def root():
 
 @app.get("/health")
 def health():
-    groq_configured = bool(os.getenv("GROQ_API_KEY") or os.getenv("GROQ_BACKUP_API_KEY"))
+    raw_keys = [
+        os.getenv("GROQ_API_KEY", ""),
+        os.getenv("GROQ_BACKUP_API_KEY", ""),
+        os.getenv("GROQ_PREV_API_KEY", ""),
+    ]
+    groq_configured = any(
+        k.replace("\r", "").replace("\n", "").strip().strip('"').strip("'")
+        for k in raw_keys
+    )
     return {
         "status": "ok",
         "groq_configured": groq_configured,
@@ -123,4 +131,6 @@ async def give_judgement(request: Request):
 
 
 if __name__ == "__main__":
-    uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)
+    port = int(os.getenv("PORT", "8000"))
+    reload_enabled = os.getenv("RELOAD", "").strip().lower() in ("1", "true", "yes")
+    uvicorn.run("app:app", host="0.0.0.0", port=port, reload=reload_enabled)

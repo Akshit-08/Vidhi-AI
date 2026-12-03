@@ -34,17 +34,21 @@ class GroqLLM:
             if candidate.exists():
                 load_dotenv(candidate)
 
-        # Collect configured keys (primary and backups)
+        # Collect configured keys (primary and backups) and sanitize whitespace/quotes/newlines
         raw_keys = [
             os.getenv("GROQ_API_KEY", ""),
             os.getenv("GROQ_BACKUP_API_KEY", ""),
             os.getenv("GROQ_PREV_API_KEY", ""),
         ]
-        self.api_keys = [k.strip() for k in raw_keys if k and k.strip() and k.strip() != "your_groq_api_key_here"]
+        self.api_keys = []
+        for raw in raw_keys:
+            cleaned = (raw or "").replace("\r", "").replace("\n", "").strip().strip('"').strip("'").strip()
+            if cleaned and cleaned != "your_groq_api_key_here" and cleaned not in self.api_keys:
+                self.api_keys.append(cleaned)
 
         if not self.api_keys:
             raise ValueError(
-                "GROQ_API_KEY is not configured in Vercel environment variables. Please add GROQ_API_KEY in Vercel Project Settings > Environment Variables."
+                "GROQ_API_KEY is not configured. Please add GROQ_API_KEY in Railway Variables or local .env."
             )
 
         self.current_key_idx = 0

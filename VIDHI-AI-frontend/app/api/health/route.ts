@@ -1,14 +1,26 @@
 import { NextResponse } from "next/server";
 
+const RAILWAY_BACKEND_URL = "https://vidhi-ai-backend-production.up.railway.app";
+
+function resolveBackendBase(): string {
+  const configured = (process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "").trim();
+  if (process.env.NODE_ENV === "production") {
+    if (
+      configured &&
+      !configured.includes("localhost") &&
+      !configured.includes("127.0.0.1") &&
+      !configured.includes(".vercel.app")
+    ) {
+      return configured;
+    }
+    return RAILWAY_BACKEND_URL;
+  }
+  return configured || "http://localhost:8000";
+}
+
 export async function GET() {
   try {
-    const backendBase =
-      process.env.BACKEND_URL ||
-      process.env.NEXT_PUBLIC_API_URL ||
-      (process.env.NODE_ENV === "production"
-        ? "https://vidhi-ai-backend-production.up.railway.app"
-        : "http://localhost:8000");
-
+    const backendBase = resolveBackendBase();
     const targetUrl = new URL("health", backendBase.replace(/\/$/, "") + "/");
 
     const response = await fetch(targetUrl);

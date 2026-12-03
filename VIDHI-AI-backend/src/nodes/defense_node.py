@@ -79,6 +79,4 @@ Write the formal Defense Submissions now following this structure:
                 "defense_argument": response.content
             }
         except Exception as exc:
-            return {
-                "defense_argument": f"Unable to generate defense argument: {exc}"
-            }
+            raise RuntimeError(f"Defense agent failed: {exc}") from exc

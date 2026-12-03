@@ -37,29 +37,6 @@ const phases: { name: string; key: PhaseName }[] = [
   { name: "Judge Processing", key: "judging" },
 ];
 
-const courtFacts = [
-  {
-    title: "AI-Assisted Analysis",
-    fact: "AI can organize and summarize case information.",
-    impact: "AI output is informational and is not a substitute for a court.",
-  },
-  {
-    title: "Justice Delayed is Justice Denied",
-    fact: "Millions of cases are pending in Indian courts.",
-    impact: "Delays can affect individuals, families, and businesses.",
-  },
-  {
-    title: "The Undertrial Challenge",
-    fact: "Many people in prison are awaiting trial.",
-    impact: "Timely and fair proceedings matter to everyone involved.",
-  },
-  {
-    title: "Access to Justice",
-    fact: "Legal processes can be difficult to navigate.",
-    impact: "Clear information can help people better understand a case.",
-  },
-];
-
 const phaseMessages: Record<PhaseName, string> = {
   analyzing: "Case Analysis in progress...",
   prosecuting: "Prosecution Agent in progress...",
@@ -126,7 +103,6 @@ export default function Page() {
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [currentFact, setCurrentFact] = useState(0);
   const [currentPhase, setCurrentPhase] = useState(0);
   const [processingPhase, setProcessingPhase] = useState<PhaseName>("analyzing");
   const [activeTab, setActiveTab] = useState<"side-by-side" | "prosecution" | "defense" | "sequential">("side-by-side");
@@ -148,15 +124,18 @@ export default function Page() {
       });
     }, 5500);
 
-    const factInterval = window.setInterval(() => {
-      setCurrentFact((current) => (current + 1) % courtFacts.length);
-    }, 4500);
-
     return () => {
       window.clearInterval(phaseInterval);
-      window.clearInterval(factInterval);
     };
   }, [loading]);
+
+  async function postJudgement(url: string, bodyText: string): Promise<Response> {
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ case_text: bodyText }),
+    });
+  }
 
   async function fetchJudgement() {
     if (!caseInput.trim()) {
@@ -164,9 +143,16 @@ export default function Page() {
       return;
     }
 
-    const endpoint = process.env.NEXT_PUBLIC_API_URL
-      ? `${process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "")}/judgement`
-      : "/api/judgement";
+    const configuredApi = process.env.NEXT_PUBLIC_API_URL?.trim();
+    const isLocalHost =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+    const primaryEndpoint = configuredApi
+      ? `${configuredApi.replace(/\/$/, "")}/judgement`
+      : isLocalHost
+      ? "/api/judgement"
+      : "https://vidhi-ai-backend-production.up.railway.app/judgement";
 
     setLoading(true);
     setError(null);
@@ -175,11 +161,17 @@ export default function Page() {
     setProcessingPhase("analyzing");
 
     try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ case_text: caseInput }),
-      });
+      let response: Response;
+      try {
+        response = await postJudgement(primaryEndpoint, caseInput);
+      } catch (directErr) {
+        // Fall back to Next.js API proxy if direct Railway CORS/network call fails
+        if (primaryEndpoint !== "/api/judgement") {
+          response = await postJudgement("/api/judgement", caseInput);
+        } else {
+          throw directErr;
+        }
+      }
 
       if (!response.ok) {
         let errorMsg = `Request failed with status ${response.status}.`;
@@ -223,6 +215,17 @@ export default function Page() {
 
       if (!resObj.prosecution && !resObj.defense && !resObj.verdict) {
         throw new Error("The backend produced no courtroom content. Please verify that the Railway backend service has GROQ_API_KEY set.");
+      }
+
+      const agentErrors = [resObj.prosecution, resObj.defense, resObj.verdict].filter(
+        (val) =>
+          typeof val === "string" &&
+          (val.startsWith("Unable to generate") || val.startsWith("❌ ERROR"))
+      );
+      if (agentErrors.length === 3) {
+        throw new Error(
+          `${agentErrors[0]} (Ensure the Railway backend has the latest code and a valid GROQ_API_KEY without extra spaces.)`
+        );
       }
 
       setVerdict(data as Verdict);

@@ -89,14 +89,19 @@ from pathlib import Path
 # Ensure fastembed caches models in writable /tmp directory on serverless runtimes
 os.environ.setdefault("FASTEMBED_CACHE_PATH", "/tmp/fastembed_cache")
 
-from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import FastEmbedEmbeddings
+try:
+    from langchain_community.vectorstores import FAISS
+    from langchain_community.embeddings import FastEmbedEmbeddings
+except ImportError:
+    FAISS = None  # type: ignore
+    FastEmbedEmbeddings = None  # type: ignore
+
 
 class FaissVectorStore:
     """
     Two-index design:
-    - ipc_db   → permanent (loaded once, never re-embedded)
-    - case_db  → rebuilt every run
+    - ipc_db   → optional semantic index (only loaded if cached/enabled)
+    - case_db  → rebuilt on demand
     """
 
     def __init__(self, persist_path="faiss_index"):
@@ -107,35 +112,38 @@ class FaissVectorStore:
                 persist_path = str(candidate)
 
         self.persist_path = str(persist_path)
-        try:
-            self.embeddings = FastEmbedEmbeddings()
-        except Exception as e:
-            print(f"ℹ FastEmbed initialized in fallback mode: {e}")
-            self.embeddings = None
-
         self.ipc_path = os.path.join(persist_path, "ipc")
         self.case_path = os.path.join(persist_path, "case")
-
-        # Load IPC index (fast) if embeddings and path exist
-        if self.embeddings and os.path.exists(self.ipc_path):
-            try:
-                self.ipc_db = FAISS.load_local(
-                    folder_path=self.ipc_path,
-                    embeddings=self.embeddings,
-                    allow_dangerous_deserialization=True
-                )
-                print("✓ Loaded saved IPC index")
-            except Exception as e:
-                print(f"ℹ Using in-memory IPC catalog ({e})")
-                self.ipc_db = None
-        else:
-            self.ipc_db = None
-
-        # Case DB always starts fresh
+        self.embeddings = None
+        self.ipc_db = None
         self.case_db = None
+
+        # Avoid blocking cloud containers with a ~130MB HuggingFace download on cold start.
+        # RetrieveNode loads the complete IPC catalog from CSV in <5ms.
+        enable_fastembed = os.getenv("ENABLE_FASTEMBED", "").strip().lower() in ("1", "true", "yes")
+        if enable_fastembed and FastEmbedEmbeddings is not None and FAISS is not None:
+            try:
+                self.embeddings = FastEmbedEmbeddings()
+            except Exception as e:
+                print(f"ℹ FastEmbed initialized in fallback mode: {e}")
+                self.embeddings = None
+
+            if self.embeddings and os.path.exists(self.ipc_path):
+                try:
+                    self.ipc_db = FAISS.load_local(
+                        folder_path=self.ipc_path,
+                        embeddings=self.embeddings,
+                        allow_dangerous_deserialization=True,
+                    )
+                    print("✓ Loaded saved IPC index")
+                except Exception as e:
+                    print(f"ℹ Using in-memory IPC catalog ({e})")
+                    self.ipc_db = None
 
     # ---- IPC SECTION INGEST ----
     def add_ipc_documents(self, docs):
+        if FAISS is None or self.embeddings is None:
+            return
         print(f"📘 Ingesting {len(docs)} IPC documents...")
         texts = [d.page_content for d in docs]
         metadatas = [d.metadata for d in docs]
@@ -152,6 +160,8 @@ class FaissVectorStore:
 
     # ---- CASE DOC INGEST ----
     def add_case_documents(self, docs):
+        if FAISS is None or self.embeddings is None:
+            return
         print(f"📄 Ingesting {len(docs)} case documents...")
 
         # Always rebuild case DB

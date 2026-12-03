@@ -106,9 +106,7 @@ Write the complete Final Judgment now following this exact structure:
                 "final_verdict": verdict
             }
         except Exception as exc:
-            return {
-                "final_verdict": f"Unable to generate judicial verdict: {exc}"
-            }
+            raise RuntimeError(f"Judge agent failed: {exc}") from exc
 
     def _clean_verdict_formatting(self, verdict: str):
         unicode_chars = ['═', '║', '╔', '╗', '╚', '╝', '╠', '╣', '╦', '╩', '╬', '─', '│', '┌', '┐', '└', '┘', '├', '┤', '┬', '┴', '┼']

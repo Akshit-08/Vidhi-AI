@@ -36,14 +36,17 @@ class RetrieveNode:
             with open(self.ipc_csv_path, "r", encoding="utf-8") as f:
                 reader = csv.DictReader(f)
                 for row in reader:
-                    sec_raw = row.get("Section", "").strip()
+                    sec_raw = (row.get("Section") or "").strip()
                     sec_clean = re.sub(r"^IPC_", "", sec_raw).strip()
+                    offense = (row.get("Offense") or "").strip()
+                    description = (row.get("Description") or "").strip()
+                    punishment = (row.get("Punishment") or "").strip()
                     catalog[sec_clean] = {
                         "section": f"IPC {sec_clean}",
                         "section_num": sec_clean,
-                        "offense": row.get("Offense", "").strip(),
-                        "description": row.get("Description", "").strip(),
-                        "punishment": row.get("Punishment", "").strip(),
+                        "offense": "Statutory offence" if offense.lower() == "nan" or not offense else offense,
+                        "description": "" if description.lower() == "nan" else description,
+                        "punishment": "As prescribed under IPC" if punishment.lower() == "nan" or not punishment else punishment,
                     }
             print(f"✓ Loaded {len(catalog)} IPC sections into memory catalog")
         except Exception as e:
