@@ -152,7 +152,7 @@ export default function Page() {
       ? `${configuredApi.replace(/\/$/, "")}/judgement`
       : isLocalHost
       ? "/api/judgement"
-      : "https://vidhi-ai-backend-production.up.railway.app/judgement";
+      : "https://innovative-acceptance-production-332877fd.up.railway.app/judgement";
 
     setLoading(true);
     setError(null);

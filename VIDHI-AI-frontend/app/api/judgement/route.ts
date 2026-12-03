@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 export const maxDuration = 60;
 
-const RAILWAY_BACKEND_URL = "https://vidhi-ai-backend-production.up.railway.app";
+const RAILWAY_BACKEND_URL = "https://innovative-acceptance-production-332877fd.up.railway.app";
 
 function resolveBackendBase(): string {
   const configured = (process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || "").trim();

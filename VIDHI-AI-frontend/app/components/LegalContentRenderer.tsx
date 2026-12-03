@@ -87,7 +87,13 @@ function renderInlineFormatting(rawText: string) {
 function parseLegalDocument(text: string): BlockType[] {
   if (!text) return [];
 
-  const rawLines = text.split("\n");
+  // Strip outer markdown code fences if the LLM wrapped the whole response
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:markdown|md)?\s*\n?/i, "")
+    .replace(/\n?```\s*$/i, "");
+
+  const rawLines = cleaned.split("\n");
   const blocks: BlockType[] = [];
 
   let i = 0;
