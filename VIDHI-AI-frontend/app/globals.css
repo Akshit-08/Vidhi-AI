@@ -40,3 +40,157 @@ body {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(180, 83, 9, 0.45);
 }
+
+/* Native <progress> courtroom spinner (from modern-web-guidance spinner + motion) */
+@property --arc-start {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --arc-end {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --progress-dash-animation {
+  syntax: "*";
+  inherits: false;
+  initial-value: , court-progress-dash 2.6s ease-in-out infinite;
+}
+
+progress.court-spinner:indeterminate::-webkit-progress-bar,
+progress.court-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+
+progress.court-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.court-spinner:indeterminate {
+  --_from: calc(90deg + var(--arc-start, 0deg));
+  --_to: calc(90deg + var(--arc-end, 158deg));
+  --size: 84px;
+  --thickness: 4px;
+  --spinner-color: #6b0d0d;
+  --track-color: rgba(120, 27, 27, 0.14);
+  --spinner-duration: 1.4s;
+  --_used-spinner-duration: var(--spinner-duration);
+
+  position: relative;
+  display: block;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+
+  animation:
+    court-progress-spin var(--_used-spinner-duration) linear infinite
+    var(--progress-dash-animation, );
+}
+
+@supports (background-clip: border-area) {
+  progress.court-spinner:indeterminate {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+}
+
+@supports not (background-clip: border-area) {
+  progress.court-spinner:indeterminate {
+    --clip-boundary: calc(100% - var(--thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  progress.court-spinner:indeterminate {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.court-spinner:indeterminate {
+    --_used-spinner-duration: 6s;
+    --progress-dash-animation: ;
+    --arc-end: 158deg;
+  }
+}
+
+@keyframes court-progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes court-progress-dash {
+  from {
+    --arc-start: 0deg;
+    --arc-end: 8deg;
+  }
+  50% {
+    --arc-start: 100deg;
+    --arc-end: 352deg;
+  }
+  to {
+    --arc-start: 360deg;
+    --arc-end: 368deg;
+  }
+}
+
+@keyframes court-gavel-motion {
+  0%,
+  100% {
+    transform: rotate(-10deg) translateY(0);
+  }
+  45% {
+    transform: rotate(14deg) translateY(2px);
+  }
+  60% {
+    transform: rotate(-4deg) translateY(0);
+  }
+}
+
+@keyframes court-halo-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+.court-gavel-animated {
+  transform-origin: 70% 75%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .court-gavel-animated {
+    animation: court-gavel-motion 2.2s ease-in-out infinite;
+  }
+
+  .court-halo-animated {
+    animation: court-halo-pulse 2s ease-out infinite;
+  }
+}

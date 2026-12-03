@@ -30,19 +30,19 @@ type Verdict = {
 
 type PhaseName = "analyzing" | "prosecuting" | "defending" | "judging" | "complete";
 
-const phases: { name: string; key: PhaseName }[] = [
-  { name: "Case Analysis", key: "analyzing" },
-  { name: "Prosecution Agent", key: "prosecuting" },
-  { name: "Defense Agent", key: "defending" },
-  { name: "Judge Processing", key: "judging" },
+const phases: { name: string; subtitle: string; key: PhaseName }[] = [
+  { name: "Case Analysis", subtitle: "Extracting facts & matching IPC statutes", key: "analyzing" },
+  { name: "Prosecution Agent", subtitle: "Building State charges & evidentiary proof", key: "prosecuting" },
+  { name: "Defense Agent", subtitle: "Examining gaps & constructing rebuttal", key: "defending" },
+  { name: "Judge Processing", subtitle: "Weighing submissions & drafting verdict", key: "judging" },
 ];
 
 const phaseMessages: Record<PhaseName, string> = {
-  analyzing: "Case Analysis in progress...",
-  prosecuting: "Prosecution Agent in progress...",
-  defending: "Defense Agent in progress...",
-  judging: "Judge Processing in progress...",
-  complete: "Analysis complete",
+  analyzing: "Extracting case facts and matching Indian Penal Code sections...",
+  prosecuting: "Senior Public Prosecutor framing charges and evidence...",
+  defending: "Senior Defense Counsel preparing point-by-point rebuttal...",
+  judging: "Presiding Judge deliberating findings and final order...",
+  complete: "Judicial analysis complete",
 };
 
 const SAMPLE_CASES = [
@@ -105,6 +105,7 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null);
   const [currentPhase, setCurrentPhase] = useState(0);
   const [processingPhase, setProcessingPhase] = useState<PhaseName>("analyzing");
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [activeTab, setActiveTab] = useState<"side-by-side" | "prosecution" | "defense" | "sequential">("side-by-side");
   const [isExpanded, setIsExpanded] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -115,17 +116,22 @@ export default function Page() {
   useEffect(() => {
     if (!loading) return;
 
-    // Progress through courtroom phases realistically during inference
+    // Advance sequentially through the 4 courtroom phases (hold at Judge Processing until done)
     const phaseInterval = window.setInterval(() => {
       setCurrentPhase((prev) => {
-        const next = (prev + 1) % phases.length;
+        const next = Math.min(prev + 1, phases.length - 1);
         setProcessingPhase(phases[next].key);
         return next;
       });
-    }, 5500);
+    }, 6500);
+
+    const timerInterval = window.setInterval(() => {
+      setElapsedSeconds((sec) => sec + 1);
+    }, 1000);
 
     return () => {
       window.clearInterval(phaseInterval);
+      window.clearInterval(timerInterval);
     };
   }, [loading]);
 
@@ -158,6 +164,7 @@ export default function Page() {
     setError(null);
     setVerdict(null);
     setCurrentPhase(0);
+    setElapsedSeconds(0);
     setProcessingPhase("analyzing");
 
     try {
@@ -281,59 +288,109 @@ export default function Page() {
 
       {/* Main Container */}
       <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 py-10 space-y-9">
-        {/* Full-Screen Courtroom Immersion Loading View with Custom Background */}
+        {/* Full-Screen Courtroom Judgment Loading View on Clean Parchment + Lady Justice Background */}
         {loading && (
           <div
-            className="fixed inset-0 z-50 flex flex-col justify-between bg-[#fbf7ee] text-[#6b1d1d] overflow-hidden select-none animate-fade-in bg-cover bg-left-bottom bg-no-repeat"
+            role="status"
+            aria-live="polite"
+            className="fixed inset-0 z-50 flex flex-col justify-between bg-[#f8f3e6] text-[#6b1d1d] overflow-y-auto select-none bg-cover bg-left-bottom bg-no-repeat"
             style={{ backgroundImage: "url('/courtroom-bg.jpg')" }}
           >
-            {/* Center Content Section */}
-            <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-6 max-w-4xl mx-auto my-auto py-12">
-              <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold text-[#781b1b] tracking-tight leading-tight">
-                AI-Assisted Analysis
-              </h1>
+            {/* Top spacer so the background's VIDhi AI watermark remains clearly visible */}
+            <div className="h-20 sm:h-28 shrink-0" />
 
-              <p className="mt-5 text-lg sm:text-2xl font-bold text-[#781b1b] max-w-2xl leading-snug">
-                AI can organize and summarize case information
-              </p>
+            {/* Main Animated Judicial Deliberation Stage */}
+            <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-8 lg:pl-44 py-4">
+              <div className="w-full max-w-3xl rounded-2xl border border-amber-900/15 bg-[#fbf7ee]/85 backdrop-blur-xs shadow-xl px-6 sm:px-10 py-8 sm:py-10 text-center">
+                {/* Animated Gavel inside Native Indeterminate Progress Ring */}
+                <div className="relative mx-auto mb-6 flex h-24 w-24 items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="court-halo-animated absolute inset-1 rounded-full bg-[#6b0d0d]/15"
+                  />
+                  <progress
+                    aria-label="Generating courtroom judgment"
+                    className="court-spinner"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <Gavel className="court-gavel-animated h-8 w-8 text-[#6b0d0d] stroke-[2.2]" />
+                  </div>
+                </div>
 
-              <p className="mt-3 text-sm sm:text-base font-semibold text-[#781b1b]/80 max-w-xl">
-                AI output is informational and is not a substitute for a court.
-              </p>
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#6b0d0d]/20 bg-[#f2e7d3] px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#6b0d0d]">
+                  Courtroom Session in Progress · {elapsedSeconds}s
+                </span>
 
-              <div className="mt-8 flex items-center justify-center gap-2.5 text-xs sm:text-sm font-medium text-[#7a4e3b]">
-                <LoaderCircle className="h-4 w-4 animate-spin text-[#781b1b]" />
-                <span>{phaseMessages[processingPhase] || "Case Analysis in progress..."}</span>
-              </div>
-            </div>
+                <h1 className="mt-4 text-2xl sm:text-4xl font-extrabold text-[#6b0d0d] tracking-tight leading-tight">
+                  AI-Assisted Courtroom Analysis
+                </h1>
 
-            {/* Bottom Stepper Pills Track (Single Horizontal Line) */}
-            <div className="relative z-10 pb-8 sm:pb-12 pt-4 px-4 w-full">
-              <div className="flex items-center justify-center gap-1.5 sm:gap-3 md:gap-4 max-w-5xl mx-auto flex-wrap sm:flex-nowrap">
-                {phases.map((phase, idx) => {
-                  const isCompleted = idx < currentPhase;
-                  const isActive = idx === currentPhase;
-                  return (
-                    <div key={phase.key} className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
+                <p className="mt-2.5 text-sm sm:text-base font-medium text-[#7a4e3b] max-w-xl mx-auto">
+                  {phaseMessages[processingPhase] || "Case Analysis in progress..."}
+                </p>
+
+                {/* Smooth Animated Progress Bar */}
+                <div className="mt-6 max-w-md mx-auto">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#e8d7bc]">
+                    <div
+                      className="h-full origin-left rounded-full bg-gradient-to-r from-[#0d8a43] via-[#8b261d] to-[#6b0d0d] transition-transform duration-700 ease-out"
+                      style={{
+                        transform: `scaleX(${(currentPhase + 1) / phases.length})`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* 4-Stage Courtroom Docket Stepper */}
+                <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left">
+                  {phases.map((phase, idx) => {
+                    const isCompleted = idx < currentPhase;
+                    const isActive = idx === currentPhase;
+                    return (
                       <div
-                        className={`px-3.5 sm:px-5 md:px-6 py-2 sm:py-2.5 rounded-lg text-[11px] sm:text-xs md:text-sm font-bold tracking-wider uppercase transition-all whitespace-nowrap shadow-xs ${
+                        key={phase.key}
+                        className={`relative rounded-xl border px-3.5 py-3 transition-all duration-300 ${
                           isCompleted
-                            ? "bg-[#0d8a43] text-white"
+                            ? "border-[#0d8a43]/40 bg-[#0d8a43] text-white shadow-sm"
                             : isActive
-                            ? "bg-[#6b0d0d] text-white shadow-md ring-2 ring-red-950/20"
-                            : "bg-[#eedec5] text-[#7a4e3b]"
+                            ? "border-[#6b0d0d] bg-[#6b0d0d] text-white shadow-md ring-2 ring-[#6b0d0d]/25"
+                            : "border-[#dfc9a8] bg-[#f4e8d4]/90 text-[#7a4e3b]"
                         }`}
                       >
-                        {phase.name}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider opacity-85">
+                            Step {idx + 1}
+                          </span>
+                          {isCompleted ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-200 shrink-0" />
+                          ) : isActive ? (
+                            <LoaderCircle className="h-3.5 w-3.5 animate-spin text-amber-200 shrink-0" />
+                          ) : (
+                            <span className="h-2 w-2 rounded-full bg-[#b7946c]/60 shrink-0" />
+                          )}
+                        </div>
+                        <div className="mt-1 text-xs font-bold uppercase tracking-wide">
+                          {phase.name}
+                        </div>
+                        <div
+                          className={`mt-1 text-[11px] leading-snug ${
+                            isCompleted || isActive ? "text-white/85" : "text-[#7a4e3b]/80"
+                          }`}
+                        >
+                          {phase.subtitle}
+                        </div>
                       </div>
-                      {idx < phases.length - 1 && (
-                        <span className="text-[#6b1d1d] font-bold text-base sm:text-lg">→</span>
-                      )}
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+
+                <p className="mt-6 text-xs font-medium text-[#7a4e3b]/80">
+                  AI output is informational only and is not a substitute for an official court of law.
+                </p>
               </div>
             </div>
+
+            <div className="h-6 sm:h-10 shrink-0" />
           </div>
         )}
 
